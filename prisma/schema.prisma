@@ -1,0 +1,11 @@
+// Gerador do Prisma Client: os tipos e o client ficam em src/generated/prisma
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Conexão com o PostgreSQL (URL definida no .env)
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
