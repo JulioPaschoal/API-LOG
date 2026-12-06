@@ -4,18 +4,20 @@
  * Não liga o servidor: isso fica no server.ts, o que facilita testar o app isolado.
  */
 import express from "express";
-import "express-async-errors"; // Permite tratar erros de rotas assíncronas com try/catch
 import { errorHandling } from "@/middlewares/erro-handling";
+import { router } from "@/routes";
 
 const app = express();
 
 // ─── Middlewares ───────────────────────────────────
-app.use(errorHandling);
-
 // Permite ler o corpo das requisições em JSON (req.body)
 app.use(express.json());
 
 // ─── Rotas ─────────────────────────────────────────
-// (as rotas vão aqui)
+app.use(router);
+
+// ─── Tratamento de erros ───────────────────────────
+// Fica por último para capturar erros de todas as rotas acima
+app.use(errorHandling);
 
 export { app };
