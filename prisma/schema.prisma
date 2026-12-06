@@ -9,3 +9,62 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// ─── Enums ─────────────────────────────────────────
+
+// Perfil do usuário: cliente (customer) ou vendedor (sale)
+enum UserRole {
+  customer
+  sale
+}
+
+// Etapas de uma entrega: em processamento → enviada → entregue
+enum DeliveryStatus {
+  processing
+  shipped
+  delivered
+}
+
+// ─── Models ────────────────────────────────────────
+
+// Usuário do sistema (tabela "users")
+model User {
+  id         String     @id @default(uuid())
+  name       String
+  email      String     @unique // não pode repetir e-mail
+  password   String // guardar sempre o hash, nunca a senha pura
+  role       UserRole   @default(customer)
+  deliveries Delivery[] // 1 usuário → N entregas
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime?  @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+// Entrega pertencente a um usuário (tabela "deliveries")
+model Delivery {
+  id          String         @id @default(uuid())
+  userId      String         @map("user_id")
+  destination String
+  status      DeliveryStatus @default(processing)
+  // Chave estrangeira: user_id → users.id
+  user        User           @relation(fields: [userId], references: [id])
+  logs        DeliveryLog[] // 1 entrega → N registros de histórico
+  updatedAt   DateTime?      @updatedAt @map("updated_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  @@map("deliveries")
+}
+
+// Histórico/movimentações de uma entrega (tabela "delivery_logs")
+model DeliveryLog {
+  id          String    @id @default(uuid())
+  description String
+  deliveryId  String    @map("delivery_id")
+  // Chave estrangeira: delivery_id → deliveries.id
+  delivery    Delivery  @relation(fields: [deliveryId], references: [id])
+  updatedAt   DateTime? @updatedAt @map("updated_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("delivery_logs")
+}
