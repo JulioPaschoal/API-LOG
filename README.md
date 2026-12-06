@@ -1,0 +1,262 @@
+<h1 align="center">📦 Log — API de Entregas de Encomendas</h1>
+
+<p align="center">
+  API REST para gerenciar entregas de encomendas, com cadastro de usuários e histórico de movimentações.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express" />
+  <img src="https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white" alt="Prisma" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Zod-3E67B1?style=for-the-badge&logo=zod&logoColor=white" alt="Zod" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+</p>
+
+<p align="center">
+  <a href="#-sobre">Sobre</a> •
+  <a href="#-o-que-já-foi-feito">Progresso</a> •
+  <a href="#-tecnologias">Tecnologias</a> •
+  <a href="#-banco-de-dados">Banco de dados</a> •
+  <a href="#-como-rodar">Como rodar</a> •
+  <a href="#-rotas">Rotas</a> •
+  <a href="#-estrutura">Estrutura</a>
+</p>
+
+---
+
+## 💡 Sobre
+
+O **Log** é uma API para controle de entregas de encomendas. Ela tem dois perfis de usuário:
+
+- 👤 **Cliente** (`customer`): acompanha as próprias entregas;
+- 🧑‍💼 **Vendedor** (`sale`): cria e atualiza as entregas.
+
+Cada entrega passa pelas etapas **em processamento → enviada → entregue** e guarda um histórico (log) de todas as movimentações.
+
+> 🚧 Projeto em desenvolvimento.
+
+---
+
+## ✅ O que já foi feito
+
+- [x] **Tratamento de erros** com a classe `AppError` e um middleware global que responde:
+  - erros previstos (`AppError`) com o status definido;
+  - erros de validação do Zod com status `400` e os detalhes de cada campo;
+  - qualquer outro erro com status `500`.
+- [x] **Rota de usuários** (`POST /users`) com **validação dos dados com Zod**.
+- [x] **Configuração do Prisma** com PostgreSQL rodando no Docker.
+- [x] **Criação das tabelas** `users`, `deliveries` e `delivery_logs` via migration.
+- [x] **Cadastro de usuários** com:
+  - bloqueio de e-mail duplicado;
+  - **senha criptografada com bcrypt** (nunca é salva em texto puro);
+  - resposta sem o campo de senha.
+
+### 🔜 Próximos passos
+
+- [ ] Autenticação com JWT (login)
+- [ ] Controle de acesso por perfil (`customer` / `sale`)
+- [ ] Criação e listagem de entregas
+- [ ] Atualização do status da entrega
+- [ ] Registro e consulta do histórico (logs)
+- [ ] Testes automatizados
+
+---
+
+## 🛠 Tecnologias
+
+| Tecnologia | Para que serve |
+| --- | --- |
+| **Node.js + TypeScript** | Base do projeto, com tipagem estática |
+| **Express 5** | Servidor HTTP e rotas (erros em rotas `async` chegam direto no middleware) |
+| **Prisma** | ORM: modelagem, migrations e acesso ao banco |
+| **PostgreSQL** | Banco de dados relacional |
+| **Docker Compose** | Sobe o PostgreSQL localmente |
+| **Zod** | Validação dos dados recebidos |
+| **bcrypt** | Hash das senhas |
+| **tsx** | Executa o TypeScript em modo *watch* no desenvolvimento |
+
+---
+
+## 🗄 Banco de dados
+
+```mermaid
+erDiagram
+    USERS ||--o{ DELIVERIES : "possui"
+    DELIVERIES ||--o{ DELIVERY_LOGS : "tem histórico"
+
+    USERS {
+        uuid id PK
+        string name
+        string email UK
+        string password "hash bcrypt"
+        enum role "customer | sale"
+        datetime created_at
+        datetime updated_at
+    }
+
+    DELIVERIES {
+        uuid id PK
+        uuid user_id FK
+        string destination
+        enum status "processing | shipped | delivered"
+        datetime created_at
+        datetime updated_at
+    }
+
+    DELIVERY_LOGS {
+        uuid id PK
+        uuid delivery_id FK
+        string description
+        datetime created_at
+        datetime updated_at
+    }
+```
+
+- Um **usuário** pode ter várias **entregas**.
+- Uma **entrega** pode ter vários **registros de histórico**.
+
+---
+
+## 🚀 Como rodar
+
+### Pré-requisitos
+
+- [Node.js](https://nodejs.org/)
+- [pnpm](https://pnpm.io/)
+- [Docker](https://www.docker.com/) e Docker Compose
+
+### Passo a passo
+
+```bash
+# 1. Clone o repositório e entre na pasta
+git clone <url-do-repositorio>
+cd log
+
+# 2. Instale as dependências
+pnpm install
+
+# 3. Crie o arquivo .env a partir do exemplo
+cp .env-example .env
+
+# 4. Suba o banco PostgreSQL
+docker compose up -d
+
+# 5. Rode as migrations e gere o Prisma Client
+pnpm prisma migrate dev
+
+# 6. Inicie o servidor em modo desenvolvimento
+pnpm dev
+```
+
+O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
+
+### Variáveis de ambiente
+
+| Variável | Descrição | Exemplo |
+| --- | --- | --- |
+| `PORT` | Porta do servidor | `3333` |
+| `DATABASE_URL` | Conexão com o PostgreSQL | `postgresql://postgres:postgres@localhost:5432/log?schema=public` |
+
+---
+
+## 📡 Rotas
+
+### `POST /users` — Cadastrar usuário
+
+**Corpo da requisição:**
+
+```json
+{
+  "name": "Julio Paschoal",
+  "email": "julio@email.com",
+  "password": "123456"
+}
+```
+
+| Campo | Regra |
+| --- | --- |
+| `name` | obrigatório, mínimo de 3 caracteres |
+| `email` | obrigatório, e-mail válido e ainda não cadastrado |
+| `password` | obrigatório, mínimo de 6 caracteres |
+
+**Respostas:**
+
+<details>
+<summary>✅ <code>201 Created</code> — usuário criado</summary>
+
+```json
+{
+  "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
+  "name": "Julio Paschoal",
+  "email": "julio@email.com",
+  "role": "customer",
+  "createdAt": "2026-12-06T21:53:44.000Z",
+  "updatedAt": null
+}
+```
+
+</details>
+
+<details>
+<summary>⚠️ <code>400 Bad Request</code> — e-mail já cadastrado</summary>
+
+```json
+{
+  "message": "Email já cadastrado"
+}
+```
+
+</details>
+
+<details>
+<summary>⚠️ <code>400 Bad Request</code> — dados inválidos</summary>
+
+```json
+{
+  "message": "Validation error",
+  "issues": {
+    "_errors": [],
+    "password": {
+      "_errors": ["A senha deve ter pelo menos 6 caracteres"]
+    }
+  }
+}
+```
+
+</details>
+
+---
+
+## 📁 Estrutura
+
+```
+log/
+├── prisma/
+│   ├── migrations/          # Histórico de migrations do banco
+│   └── schema.prisma        # Modelos, enums e relacionamentos
+├── src/
+│   ├── controllers/
+│   │   └── users-controller.ts   # Regras do cadastro de usuários
+│   ├── database/
+│   │   └── prisma.ts             # Instância única do Prisma Client
+│   ├── middlewares/
+│   │   └── erro-handling.ts      # Tratamento global de erros
+│   ├── routes/
+│   │   ├── index.ts              # Junta todas as rotas
+│   │   └── users-routes.ts       # Rotas de /users
+│   ├── utils/
+│   │   └── AppError.ts           # Classe de erro da aplicação
+│   ├── app.ts                    # Configuração do Express
+│   └── server.ts                 # Liga o servidor
+├── docker-compose.yml       # PostgreSQL para desenvolvimento
+├── prisma.config.ts         # Configuração do Prisma
+└── .env-example             # Modelo das variáveis de ambiente
+```
+
+---
+
+<p align="center">
+  Feito com 💜 por <strong>Julio Paschoal</strong>
+</p>
