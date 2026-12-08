@@ -52,10 +52,15 @@ Cada entrega passa pelas etapas **em processamento → enviada → entregue** e 
   - bloqueio de e-mail duplicado;
   - **senha criptografada com bcrypt** (nunca é salva em texto puro);
   - resposta sem o campo de senha.
+- [x] **Login com JWT** (`POST /sessions`):
+  - valida e-mail e senha com Zod;
+  - compara a senha com o hash usando bcrypt;
+  - devolve um token assinado com o `id` do usuário (`sub`) e o perfil (`role`), junto com os dados do usuário (sem a senha).
+- [x] **Validação das variáveis de ambiente** com Zod: o app não sobe se faltar alguma.
 
 ### 🔜 Próximos passos
 
-- [ ] Autenticação com JWT (login)
+- [ ] Middleware para verificar o token nas rotas protegidas
 - [ ] Controle de acesso por perfil (`customer` / `sale`)
 - [ ] Criação e listagem de entregas
 - [ ] Atualização do status da entrega
@@ -75,6 +80,7 @@ Cada entrega passa pelas etapas **em processamento → enviada → entregue** e 
 | **Docker Compose** | Sobe o PostgreSQL localmente |
 | **Zod** | Validação dos dados recebidos |
 | **bcrypt** | Hash das senhas |
+| **jsonwebtoken** | Geração dos tokens JWT de autenticação |
 | **tsx** | Executa o TypeScript em modo *watch* no desenvolvimento |
 
 ---
@@ -158,6 +164,8 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 | --- | --- | --- |
 | `PORT` | Porta do servidor | `3333` |
 | `DATABASE_URL` | Conexão com o PostgreSQL | `postgresql://postgres:postgres@localhost:5432/log?schema=public` |
+| `JWT_SECRET` | Segredo para assinar os tokens (gere com `openssl rand -hex 32`) | `troque-por-um-segredo-forte` |
+| `JWT_EXPIRES_IN` | Validade do token | `1d` (ou `15m`, `1h`, `7d`) |
 
 ---
 
@@ -227,6 +235,58 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 </details>
 
+### `POST /sessions` — Fazer login
+
+**Corpo da requisição:**
+
+```json
+{
+  "email": "julio@email.com",
+  "password": "123456"
+}
+```
+
+| Campo | Regra |
+| --- | --- |
+| `email` | obrigatório, e-mail válido |
+| `password` | obrigatório, mínimo de 6 caracteres |
+
+**Respostas:**
+
+<details>
+<summary>✅ <code>200 OK</code> — login realizado</summary>
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
+  "name": "Julio Paschoal",
+  "email": "julio@email.com",
+  "role": "customer",
+  "createdAt": "2026-12-06T21:53:44.000Z",
+  "updatedAt": null
+}
+```
+
+O token carrega o `id` do usuário no campo `sub` e o perfil em `role`. Envie-o nas próximas requisições no cabeçalho:
+
+```
+Authorization: Bearer <token>
+```
+
+</details>
+
+<details>
+<summary>⚠️ <code>401 Unauthorized</code> — e-mail ou senha incorretos</summary>
+
+```json
+{
+  "message": "E-mail ou senha incorretos"
+}
+```
+
+</details>
+
 ---
 
 ## 📁 Estrutura
@@ -237,14 +297,20 @@ log/
 │   ├── migrations/          # Histórico de migrations do banco
 │   └── schema.prisma        # Modelos, enums e relacionamentos
 ├── src/
+│   ├── configs/
+│   │   └── auth.ts               # Configuração do JWT (segredo e validade)
 │   ├── controllers/
+│   │   ├── sessions-controller.ts # Login e geração do token
 │   │   └── users-controller.ts   # Regras do cadastro de usuários
 │   ├── database/
 │   │   └── prisma.ts             # Instância única do Prisma Client
+│   ├── env/
+│   │   └── env.ts                # Validação das variáveis de ambiente
 │   ├── middlewares/
 │   │   └── erro-handling.ts      # Tratamento global de erros
 │   ├── routes/
 │   │   ├── index.ts              # Junta todas as rotas
+│   │   ├── sessions-routes.ts    # Rotas de /sessions
 │   │   └── users-routes.ts       # Rotas de /users
 │   ├── utils/
 │   │   └── AppError.ts           # Classe de erro da aplicação
