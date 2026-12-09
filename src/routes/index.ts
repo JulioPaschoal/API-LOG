@@ -5,6 +5,7 @@
 import { Router } from "express";
 import { usersRoutes } from "./users-routes";
 import { sessionsRoutes } from "./sessions-routes";
+import { deliveriesRoutes } from "./deliveries-routes";
 
 const router = Router();
 
@@ -13,5 +14,8 @@ router.use("/users", usersRoutes);
 
 // Tudo que começar com /sessions vai para as rotas de sessões
 router.use("/sessions", sessionsRoutes);
+
+// Tudo que começar com /deliveries vai para as rotas de entregas
+router.use("/deliveries", deliveriesRoutes);
 
 export { router };

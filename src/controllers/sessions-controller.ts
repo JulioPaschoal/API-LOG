@@ -55,8 +55,8 @@ class SessionsController {
     // Remove a senha (hash) do objeto antes de devolver na resposta
     const { password: _, ...userWithoutPassword } = user;
 
-    // Devolve o token e os dados do usuário no mesmo objeto
-    return res.json({ token, ...userWithoutPassword });
+    // Devolve o token e, separados no campo "user", os dados do usuário
+    return res.json({ token, user: userWithoutPassword });
   }
 }
 

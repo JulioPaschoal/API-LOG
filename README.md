@@ -55,12 +55,16 @@ Cada entrega passa pelas etapas **em processamento → enviada → entregue** e 
 - [x] **Login com JWT** (`POST /sessions`):
   - valida e-mail e senha com Zod;
   - compara a senha com o hash usando bcrypt;
-  - devolve um token assinado com o `id` do usuário (`sub`) e o perfil (`role`), junto com os dados do usuário (sem a senha).
+  - devolve um token assinado com o `id` do usuário (`sub`) e o perfil (`role`), e os dados do usuário (sem a senha) no campo `user`.
 - [x] **Validação das variáveis de ambiente** com Zod: o app não sobe se faltar alguma.
+- [x] **Middleware de autenticação** (`ensureAuthenticated`):
+  - lê o token do cabeçalho `Authorization: Bearer <token>`;
+  - responde `401` se o token não for enviado ou for inválido/expirado;
+  - guarda o `id` e o `role` do usuário em `req.user` (tipado em `src/types/express.d.ts`).
+- [x] **Rota de entregas protegida** (`POST /deliveries`), ainda só com o esqueleto.
 
 ### 🔜 Próximos passos
 
-- [ ] Middleware para verificar o token nas rotas protegidas
 - [ ] Controle de acesso por perfil (`customer` / `sale`)
 - [ ] Criação e listagem de entregas
 - [ ] Atualização do status da entrega
@@ -259,12 +263,14 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 ```json
 {
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
-  "name": "Julio Paschoal",
-  "email": "julio@email.com",
-  "role": "customer",
-  "createdAt": "2026-12-06T21:53:44.000Z",
-  "updatedAt": null
+  "user": {
+    "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
+    "name": "Julio Paschoal",
+    "email": "julio@email.com",
+    "role": "customer",
+    "createdAt": "2026-12-06T21:53:44.000Z",
+    "updatedAt": null
+  }
 }
 ```
 
@@ -287,6 +293,45 @@ Authorization: Bearer <token>
 
 </details>
 
+### `POST /deliveries` — Criar entrega 🔒
+
+> Rota protegida: exige o cabeçalho `Authorization: Bearer <token>`. Por enquanto só confirma que a autenticação funcionou.
+
+**Respostas:**
+
+<details>
+<summary>✅ <code>200 OK</code> — token válido</summary>
+
+```json
+{
+  "message": "ok"
+}
+```
+
+</details>
+
+<details>
+<summary>⚠️ <code>401 Unauthorized</code> — token ausente</summary>
+
+```json
+{
+  "message": "Token não informado"
+}
+```
+
+</details>
+
+<details>
+<summary>⚠️ <code>401 Unauthorized</code> — token inválido ou expirado</summary>
+
+```json
+{
+  "message": "Token inválido"
+}
+```
+
+</details>
+
 ---
 
 ## 📁 Estrutura
@@ -300,6 +345,7 @@ log/
 │   ├── configs/
 │   │   └── auth.ts               # Configuração do JWT (segredo e validade)
 │   ├── controllers/
+│   │   ├── deliveries-controller.ts # Regras das entregas
 │   │   ├── sessions-controller.ts # Login e geração do token
 │   │   └── users-controller.ts   # Regras do cadastro de usuários
 │   ├── database/
@@ -307,11 +353,15 @@ log/
 │   ├── env/
 │   │   └── env.ts                # Validação das variáveis de ambiente
 │   ├── middlewares/
+│   │   ├── ensure-authenticated.ts # Verifica o token JWT
 │   │   └── erro-handling.ts      # Tratamento global de erros
 │   ├── routes/
+│   │   ├── deliveries-routes.ts  # Rotas de /deliveries (protegidas)
 │   │   ├── index.ts              # Junta todas as rotas
 │   │   ├── sessions-routes.ts    # Rotas de /sessions
 │   │   └── users-routes.ts       # Rotas de /users
+│   ├── types/
+│   │   └── express.d.ts          # Adiciona req.user ao tipo do Express
 │   ├── utils/
 │   │   └── AppError.ts           # Classe de erro da aplicação
 │   ├── app.ts                    # Configuração do Express
