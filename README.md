@@ -42,30 +42,36 @@ Cada entrega passa pelas etapas **em processamento → enviada → entregue** e 
 ## ✅ O que já foi feito
 
 - [x] **Tratamento de erros** com a classe `AppError` e um middleware global que responde:
-  - erros previstos (`AppError`) com o status definido;
-  - erros de validação do Zod com status `400` e os detalhes de cada campo;
-  - qualquer outro erro com status `500`.
+    - erros previstos (`AppError`) com o status definido;
+    - erros de validação do Zod com status `400` e os detalhes de cada campo;
+    - qualquer outro erro com status `500`.
 - [x] **Rota de usuários** (`POST /users`) com **validação dos dados com Zod**.
 - [x] **Configuração do Prisma** com PostgreSQL rodando no Docker.
 - [x] **Criação das tabelas** `users`, `deliveries` e `delivery_logs` via migration.
 - [x] **Cadastro de usuários** com:
-  - bloqueio de e-mail duplicado;
-  - **senha criptografada com bcrypt** (nunca é salva em texto puro);
-  - resposta sem o campo de senha.
+    - bloqueio de e-mail duplicado;
+    - **senha criptografada com bcrypt** (nunca é salva em texto puro);
+    - resposta sem o campo de senha.
 - [x] **Login com JWT** (`POST /sessions`):
-  - valida e-mail e senha com Zod;
-  - compara a senha com o hash usando bcrypt;
-  - devolve um token assinado com o `id` do usuário (`sub`) e o perfil (`role`), e os dados do usuário (sem a senha) no campo `user`.
+    - valida e-mail e senha com Zod;
+    - compara a senha com o hash usando bcrypt;
+    - devolve um token assinado com o `id` do usuário (`sub`) e o perfil (`role`), e os dados do usuário (sem a senha) no campo `user`.
 - [x] **Validação das variáveis de ambiente** com Zod: o app não sobe se faltar alguma.
 - [x] **Middleware de autenticação** (`ensureAuthenticated`):
-  - lê o token do cabeçalho `Authorization: Bearer <token>`;
-  - responde `401` se o token não for enviado ou for inválido/expirado;
-  - guarda o `id` e o `role` do usuário em `req.user` (tipado em `src/types/express.d.ts`).
-- [x] **Rota de entregas protegida** (`POST /deliveries`), ainda só com o esqueleto.
+    - lê o token do cabeçalho `Authorization: Bearer <token>`;
+    - responde `401` se o token não for enviado ou for inválido/expirado;
+    - guarda o `id` e o `role` do usuário em `req.user` (tipado em `src/types/express.d.ts`).
+- [x] **Middleware de autorização por perfil** (`verifyUserAuthorization`):
+    - recebe a lista de perfis permitidos, ex.: `verifyUserAuthorization(["sale"])`;
+    - responde `401` se o `role` do usuário não estiver na lista.
+- [x] **Rota de entregas protegida** (`POST /deliveries`), só para vendedores (`sale`), ainda só com o esqueleto.
+- [x] **Padronização do código**:
+    - **ESLint** (com ordenação automática de imports) e **Prettier**;
+    - **Husky + lint-staged**: roda lint e formatação nos arquivos alterados antes de cada commit;
+    - **commitlint**: exige mensagens no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 
 ### 🔜 Próximos passos
 
-- [ ] Controle de acesso por perfil (`customer` / `sale`)
 - [ ] Criação e listagem de entregas
 - [ ] Atualização do status da entrega
 - [ ] Registro e consulta do histórico (logs)
@@ -75,17 +81,20 @@ Cada entrega passa pelas etapas **em processamento → enviada → entregue** e 
 
 ## 🛠 Tecnologias
 
-| Tecnologia | Para que serve |
-| --- | --- |
-| **Node.js + TypeScript** | Base do projeto, com tipagem estática |
-| **Express 5** | Servidor HTTP e rotas (erros em rotas `async` chegam direto no middleware) |
-| **Prisma** | ORM: modelagem, migrations e acesso ao banco |
-| **PostgreSQL** | Banco de dados relacional |
-| **Docker Compose** | Sobe o PostgreSQL localmente |
-| **Zod** | Validação dos dados recebidos |
-| **bcrypt** | Hash das senhas |
-| **jsonwebtoken** | Geração dos tokens JWT de autenticação |
-| **tsx** | Executa o TypeScript em modo *watch* no desenvolvimento |
+| Tecnologia               | Para que serve                                                             |
+| ------------------------ | -------------------------------------------------------------------------- |
+| **Node.js + TypeScript** | Base do projeto, com tipagem estática                                      |
+| **Express 5**            | Servidor HTTP e rotas (erros em rotas `async` chegam direto no middleware) |
+| **Prisma**               | ORM: modelagem, migrations e acesso ao banco                               |
+| **PostgreSQL**           | Banco de dados relacional                                                  |
+| **Docker Compose**       | Sobe o PostgreSQL localmente                                               |
+| **Zod**                  | Validação dos dados recebidos                                              |
+| **bcrypt**               | Hash das senhas                                                            |
+| **jsonwebtoken**         | Geração dos tokens JWT de autenticação                                     |
+| **tsx**                  | Executa o TypeScript em modo _watch_ no desenvolvimento                    |
+| **ESLint + Prettier**    | Padrão de código e formatação automática                                   |
+| **Husky + lint-staged**  | Git hooks: lint/formatação antes do commit                                 |
+| **commitlint**           | Valida as mensagens de commit (Conventional Commits)                       |
 
 ---
 
@@ -162,14 +171,26 @@ pnpm dev
 
 O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
+### Scripts
+
+| Comando             | O que faz                                  |
+| ------------------- | ------------------------------------------ |
+| `pnpm dev`          | Sobe o servidor em modo _watch_            |
+| `pnpm lint`         | Analisa o código com ESLint                |
+| `pnpm lint:fix`     | Corrige automaticamente o que for possível |
+| `pnpm format`       | Formata o projeto com Prettier             |
+| `pnpm format:check` | Verifica se o projeto está formatado       |
+
+> Os hooks do Husky são instalados no `pnpm install` (script `prepare`). Mensagens de commit devem seguir o padrão `tipo: descrição`, ex.: `feat: adiciona listagem de entregas`.
+
 ### Variáveis de ambiente
 
-| Variável | Descrição | Exemplo |
-| --- | --- | --- |
-| `PORT` | Porta do servidor | `3333` |
-| `DATABASE_URL` | Conexão com o PostgreSQL | `postgresql://postgres:postgres@localhost:5432/log?schema=public` |
-| `JWT_SECRET` | Segredo para assinar os tokens (gere com `openssl rand -hex 32`) | `troque-por-um-segredo-forte` |
-| `JWT_EXPIRES_IN` | Validade do token | `1d` (ou `15m`, `1h`, `7d`) |
+| Variável         | Descrição                                                        | Exemplo                                                           |
+| ---------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `PORT`           | Porta do servidor                                                | `3333`                                                            |
+| `DATABASE_URL`   | Conexão com o PostgreSQL                                         | `postgresql://postgres:postgres@localhost:5432/log?schema=public` |
+| `JWT_SECRET`     | Segredo para assinar os tokens (gere com `openssl rand -hex 32`) | `troque-por-um-segredo-forte`                                     |
+| `JWT_EXPIRES_IN` | Validade do token                                                | `1d` (ou `15m`, `1h`, `7d`)                                       |
 
 ---
 
@@ -181,17 +202,17 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 ```json
 {
-  "name": "Julio Paschoal",
-  "email": "julio@email.com",
-  "password": "123456"
+    "name": "Julio Paschoal",
+    "email": "julio@email.com",
+    "password": "123456"
 }
 ```
 
-| Campo | Regra |
-| --- | --- |
-| `name` | obrigatório, mínimo de 3 caracteres |
-| `email` | obrigatório, e-mail válido e ainda não cadastrado |
-| `password` | obrigatório, mínimo de 6 caracteres |
+| Campo      | Regra                                             |
+| ---------- | ------------------------------------------------- |
+| `name`     | obrigatório, mínimo de 3 caracteres               |
+| `email`    | obrigatório, e-mail válido e ainda não cadastrado |
+| `password` | obrigatório, mínimo de 6 caracteres               |
 
 **Respostas:**
 
@@ -200,12 +221,12 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 ```json
 {
-  "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
-  "name": "Julio Paschoal",
-  "email": "julio@email.com",
-  "role": "customer",
-  "createdAt": "2026-12-06T21:53:44.000Z",
-  "updatedAt": null
+    "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
+    "name": "Julio Paschoal",
+    "email": "julio@email.com",
+    "role": "customer",
+    "createdAt": "2026-12-06T21:53:44.000Z",
+    "updatedAt": null
 }
 ```
 
@@ -216,7 +237,7 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 ```json
 {
-  "message": "Email já cadastrado"
+    "message": "Email já cadastrado"
 }
 ```
 
@@ -227,13 +248,13 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 ```json
 {
-  "message": "Validation error",
-  "issues": {
-    "_errors": [],
-    "password": {
-      "_errors": ["A senha deve ter pelo menos 6 caracteres"]
+    "message": "Validation error",
+    "issues": {
+        "_errors": [],
+        "password": {
+            "_errors": ["A senha deve ter pelo menos 6 caracteres"]
+        }
     }
-  }
 }
 ```
 
@@ -245,14 +266,14 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 ```json
 {
-  "email": "julio@email.com",
-  "password": "123456"
+    "email": "julio@email.com",
+    "password": "123456"
 }
 ```
 
-| Campo | Regra |
-| --- | --- |
-| `email` | obrigatório, e-mail válido |
+| Campo      | Regra                               |
+| ---------- | ----------------------------------- |
+| `email`    | obrigatório, e-mail válido          |
 | `password` | obrigatório, mínimo de 6 caracteres |
 
 **Respostas:**
@@ -262,15 +283,15 @@ O servidor sobe em `http://localhost:3333` (ou na porta definida em `PORT`).
 
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "user": {
-    "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
-    "name": "Julio Paschoal",
-    "email": "julio@email.com",
-    "role": "customer",
-    "createdAt": "2026-12-06T21:53:44.000Z",
-    "updatedAt": null
-  }
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+        "id": "b3f1c2e4-5a6d-4c7b-8e9f-0a1b2c3d4e5f",
+        "name": "Julio Paschoal",
+        "email": "julio@email.com",
+        "role": "customer",
+        "createdAt": "2026-12-06T21:53:44.000Z",
+        "updatedAt": null
+    }
 }
 ```
 
@@ -287,7 +308,7 @@ Authorization: Bearer <token>
 
 ```json
 {
-  "message": "E-mail ou senha incorretos"
+    "message": "E-mail ou senha incorretos"
 }
 ```
 
@@ -295,7 +316,7 @@ Authorization: Bearer <token>
 
 ### `POST /deliveries` — Criar entrega 🔒
 
-> Rota protegida: exige o cabeçalho `Authorization: Bearer <token>`. Por enquanto só confirma que a autenticação funcionou.
+> Rota protegida: exige o cabeçalho `Authorization: Bearer <token>` e um usuário com perfil **`sale`** (vendedor). Por enquanto só confirma que a autenticação e a autorização funcionaram.
 
 **Respostas:**
 
@@ -304,7 +325,7 @@ Authorization: Bearer <token>
 
 ```json
 {
-  "message": "ok"
+    "message": "ok"
 }
 ```
 
@@ -315,7 +336,7 @@ Authorization: Bearer <token>
 
 ```json
 {
-  "message": "Token não informado"
+    "message": "Token não informado"
 }
 ```
 
@@ -326,7 +347,18 @@ Authorization: Bearer <token>
 
 ```json
 {
-  "message": "Token inválido"
+    "message": "Token inválido"
+}
+```
+
+</details>
+
+<details>
+<summary>⚠️ <code>401 Unauthorized</code> — usuário sem perfil <code>sale</code></summary>
+
+```json
+{
+    "message": "Não autorizado"
 }
 ```
 
@@ -354,7 +386,8 @@ log/
 │   │   └── env.ts                # Validação das variáveis de ambiente
 │   ├── middlewares/
 │   │   ├── ensure-authenticated.ts # Verifica o token JWT
-│   │   └── erro-handling.ts      # Tratamento global de erros
+│   │   ├── erro-handling.ts      # Tratamento global de erros
+│   │   └── verifyUserAuthorization.ts # Libera a rota só para certos perfis
 │   ├── routes/
 │   │   ├── deliveries-routes.ts  # Rotas de /deliveries (protegidas)
 │   │   ├── index.ts              # Junta todas as rotas
@@ -366,7 +399,11 @@ log/
 │   │   └── AppError.ts           # Classe de erro da aplicação
 │   ├── app.ts                    # Configuração do Express
 │   └── server.ts                 # Liga o servidor
+├── .husky/                  # Git hooks (pre-commit e commit-msg)
+├── commitlint.config.js     # Regras das mensagens de commit
 ├── docker-compose.yml       # PostgreSQL para desenvolvimento
+├── eslint.config.js         # Regras do ESLint
+├── .prettierrc.json         # Regras do Prettier
 ├── prisma.config.ts         # Configuração do Prisma
 └── .env-example             # Modelo das variáveis de ambiente
 ```
